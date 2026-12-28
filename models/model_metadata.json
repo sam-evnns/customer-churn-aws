@@ -1,0 +1,78 @@
+{
+    "model_name": "Telco Churn XGBoost",
+    "model_version": "1.0.0",
+    "algorithm": "XGBoost",
+    "classification_threshold": 0.34,
+    "created_at": "2026-12-23T19:52:42.354428+00:00",
+    "training_samples": 4930,
+    "features": [
+        "Gender",
+        "Senior Citizen",
+        "Partner",
+        "Dependents",
+        "Tenure Months",
+        "Phone Service",
+        "Multiple Lines",
+        "Internet Service",
+        "Online Security",
+        "Online Backup",
+        "Device Protection",
+        "Tech Support",
+        "Streaming TV",
+        "Streaming Movies",
+        "Contract",
+        "Paperless Billing",
+        "Payment Method",
+        "Monthly Charges",
+        "Total Charges"
+    ],
+    "numerical_features": [
+        "Tenure Months",
+        "Monthly Charges",
+        "Total Charges"
+    ],
+    "categorical_features": [
+        "Gender",
+        "Senior Citizen",
+        "Partner",
+        "Dependents",
+        "Phone Service",
+        "Multiple Lines",
+        "Internet Service",
+        "Online Security",
+        "Online Backup",
+        "Device Protection",
+        "Tech Support",
+        "Streaming TV",
+        "Streaming Movies",
+        "Contract",
+        "Paperless Billing",
+        "Payment Method"
+    ],
+    "hyperparameters": {
+        "model__subsample": 0.8,
+        "model__reg_lambda": 1,
+        "model__n_estimators": 200,
+        "model__min_child_weight": 5,
+        "model__max_depth": 3,
+        "model__learning_rate": 0.03,
+        "model__colsample_bytree": 0.7
+    },
+    "test_metrics": {
+        "Accuracy": 0.7975402081362346,
+        "Precision": 0.5982404692082112,
+        "Recall": 0.7259786476868327,
+        "F1": 0.6559485530546624,
+        "ROC-AUC": 0.8592219429871225,
+        "Average Precision": 0.6927810975549458,
+        "Brier Score": 0.1302676796913147
+    },
+    "software_versions": {
+        "python": "3.15.3",
+        "pandas": "3.1.2",
+        "numpy": "2.5.5",
+        "scikit_learn": "1.10.0",
+        "xgboost": "3.5.0",
+        "joblib": "1.6.0"
+    }
+}

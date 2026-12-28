@@ -1,0 +1,34 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Mac system files
+.DS_Store
+
+# Security and credentials
+.env
+.env.*
+*.pem
+*.key
+.aws/
+credentials
+secrets.json
+
+# Archives
+*.zip
+
+# Raw dataset
+data/*.xlsx
+
+# Logs
+*.log
+# Local agent configuration
+.agents/
+
+# Customer datasets
+data/
