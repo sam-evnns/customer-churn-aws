@@ -134,7 +134,7 @@ def generate_customer(rng):
 def generate_churn_label(customer, rng):
 
     # Independent statistical simulation
-    z = -1.2
+    z = -1.6
 
     if customer["Contract"] == "Month-to-month":
         z += 1.1
