@@ -19,6 +19,7 @@ __pycache__/
 credentials
 secrets.json
 
+
 # Archives
 *.zip
 
@@ -27,8 +28,5 @@ data/*.xlsx
 
 # Logs
 *.log
-# Local agent configuration
 .agents/
-
-# Customer datasets
 data/
