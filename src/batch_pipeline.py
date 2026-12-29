@@ -11,6 +11,8 @@ from statistics import mean
 from src.synthetic_data import generate_batch
 from src.cloud_storage import upload_json, download_json
 from src.prediction_store import save_batch_predictions
+from src.experiment_config import EXPERIMENT_PLAN
+from src.drift_monitor import calculate_drift
 
 
 API_URL = os.getenv(
@@ -34,6 +36,27 @@ def process_batch(records, session):
                 json=record["features"],
                 timeout=10
             )
+
+            expected_invalid = record.get(
+                "expected_invalid", False
+            )
+
+            if expected_invalid:
+                errors.append({
+                    "customer_id": record["customer_id"],
+                    "status_code": response.status_code,
+                    "expected_invalid": True,
+                    "expected_rejection": (
+                        response.status_code == 422
+                    ),
+                    "error": (
+                        "Expected validation rejection"
+                        if response.status_code == 422
+                        else "Unexpected response to invalid input"
+                    )
+                })
+
+                continue
 
             response.raise_for_status()
             result = response.json()
@@ -80,6 +103,10 @@ def process_batch(records, session):
 
             errors.append({
                 "customer_id": record["customer_id"],
+                "expected_invalid": record.get(
+                    "expected_invalid", False
+                ),
+                "expected_rejection": False,
                 "error": str(error)
             })
 
@@ -161,43 +188,67 @@ def calculate_metrics(predictions, errors, total):
     }
 
 
-def run_pipeline(n=100, seed=42, batch_id=None):
+def run_pipeline(
+    n=100,
+    seed=42,
+    batch_id=None,
+    scenario="baseline",
+    experiment_day=None,
+    experiment_id=None
+):
 
     start = time.perf_counter()
 
+    is_experiment = experiment_day is not None
+
+    if is_experiment and not experiment_id:
+        raise ValueError("Experiment ID is required")
+
     if batch_id is None:
-        batch_id = datetime.now(timezone.utc).strftime(
-            "dev-%Y%m%dT%H%M%S%f"
-        )
+
+        if is_experiment:
+            batch_id = (
+                f"{experiment_id}-day-{experiment_day:02d}"
+            )
+
+        else:
+            batch_id = datetime.now(
+                timezone.utc
+            ).strftime("dev-%Y%m%dT%H%M%S%f")
+
+    prefix = (
+        f"experiment/{experiment_id}"
+        if is_experiment else "tests"
+    )
+
+    data_source = (
+        "synthetic_experiment"
+        if is_experiment else "development_test"
+    )
 
     print(f"Starting batch: {batch_id}")
+    print(f"Scenario: {scenario}")
 
-    # Generate customer data
     records = generate_batch(
         n=n,
         seed=seed,
-        batch_id=batch_id
+        batch_id=batch_id,
+        scenario=scenario
     )
 
-    # Keep development records separate
     for record in records:
-        record["data_source"] = "development_test"
+        record["data_source"] = data_source
 
     print(f"Generated {len(records)} customers")
 
-    # Store original data in S3
-    input_key = f"tests/incoming/{batch_id}.json"
+    input_key = f"{prefix}/incoming/{batch_id}.json"
 
     upload_json(records, input_key)
 
-    print("Uploaded customer batch to S3")
-
-    # Retrieve the batch from S3
     records = download_json(input_key)
 
-    print("Retrieved customer batch from S3")
+    drift_metrics = calculate_drift(records)
 
-    # Send customers to the prediction API
     with requests.Session() as session:
 
         health = session.get(
@@ -212,52 +263,83 @@ def run_pipeline(n=100, seed=42, batch_id=None):
             session
         )
 
-    print(f"Successful predictions: {len(predictions)}")
-    print(f"Failed predictions: {len(errors)}")
-
-    # Save predictions to DynamoDB
-    saved = save_batch_predictions(predictions)
-
-    print(f"Saved {saved} predictions to DynamoDB")
-
-    # Save complete prediction results
-    upload_json(
-        predictions,
-        f"tests/predictions/{batch_id}.json"
+    expected_invalid_count = sum(
+        r.get("expected_invalid", False)
+        for r in records
     )
 
-    # Calculate performance metrics
+    expected_rejections = sum(
+        e.get("expected_rejection", False)
+        for e in errors
+    )
+
+    unexpected_failures = (
+        len(errors) - expected_rejections
+    )
+
+    valid_count = len(records) - expected_invalid_count
+
+    for prediction in predictions:
+        prediction["scenario"] = scenario
+        prediction["experiment_day"] = experiment_day
+        prediction["experiment_id"] = experiment_id
+
+    saved = save_batch_predictions(predictions)
+
+    upload_json(
+        predictions,
+        f"{prefix}/predictions/{batch_id}.json"
+    )
+
     metrics = calculate_metrics(
         predictions,
         errors,
         len(records)
     )
 
-    metrics["batch_id"] = batch_id
-    metrics["data_source"] = "development_test"
-    metrics["records_saved"] = saved
+    metrics.update({
+        "batch_id": batch_id,
+        "experiment_id": experiment_id,
+        "experiment_day": experiment_day,
+        "scenario": scenario,
+        "data_source": data_source,
+        "records_saved": saved,
+        "valid_records": valid_count,
+        "expected_invalid_records": expected_invalid_count,
+        "expected_rejections": expected_rejections,
+        "unexpected_failures": unexpected_failures,
+        "valid_request_success_rate": (
+            len(predictions) / valid_count
+            if valid_count else None
+        ),
+        "invalid_rejection_rate": (
+            expected_rejections / expected_invalid_count
+            if expected_invalid_count else None
+        ),
+        "correct_handling_rate": (
+            (len(predictions) + expected_rejections)
+            / len(records)
+        ),
+        "drift": drift_metrics,
+        "processing_time_seconds": round(
+            time.perf_counter() - start, 3
+        )
+    })
 
-    metrics["processing_time_seconds"] = round(
-        time.perf_counter() - start,
-        3
-    )
-
-    # Save errors and metrics
     upload_json(
         errors,
-        f"tests/errors/{batch_id}.json"
+        f"{prefix}/errors/{batch_id}.json"
     )
 
     upload_json(
         metrics,
-        f"tests/metrics/{batch_id}.json"
+        f"{prefix}/metrics/{batch_id}.json"
     )
 
     print("\nBATCH RESULTS")
     print(json.dumps(metrics, indent=4))
 
     return metrics
-
 
 if __name__ == "__main__":
 
