@@ -357,12 +357,58 @@ if __name__ == "__main__":
         default=42
     )
 
+    parser.add_argument(
+        "--scenario",
+        choices=[
+            "baseline",
+            "normal",
+            "contract_drift",
+            "price_drift",
+            "invalid_inputs",
+            "high_volume"
+        ],
+        default="baseline"
+    )
+
+    parser.add_argument(
+        "--day",
+        type=int,
+        choices=range(1, 8)
+    )
+
+    parser.add_argument(
+        "--experiment-id",
+        type=str
+    )
+
     args = parser.parse_args()
 
-    if not 1 <= args.customers <= 5000:
-        parser.error("Customers must be between 1 and 5000")
+    if args.day is not None:
 
-    run_pipeline(
-        n=args.customers,
-        seed=args.seed
-    )
+        if not args.experiment_id:
+            parser.error(
+                "--experiment-id is required with --day"
+            )
+
+        config = EXPERIMENT_PLAN[args.day]
+
+        run_pipeline(
+            n=config["customers"],
+            seed=config["seed"],
+            scenario=config["scenario"],
+            experiment_day=args.day,
+            experiment_id=args.experiment_id
+        )
+
+    else:
+
+        if not 1 <= args.customers <= 5000:
+            parser.error(
+                "Customers must be between 1 and 5000"
+            )
+
+        run_pipeline(
+            n=args.customers,
+            seed=args.seed,
+            scenario=args.scenario
+        )
