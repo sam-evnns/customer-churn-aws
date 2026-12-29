@@ -1,39 +1,54 @@
 import boto3
 import json
+import re
+import os
 
-ssm = boto3.client("ssm", region_name="us-east-2")
+ssm = boto3.client(
+    "ssm",
+    region_name="us-east-2"
+)
 
-INSTANCE_ID = "i-0677d9e689eda0da4"
+INSTANCE_ID = os.environ["INSTANCE_ID"]
+
+DOCUMENT_NAME = "ChurnRunExperiment"
 
 
 def lambda_handler(event, context):
 
-    # Development test only
-    command = (
-        "sudo -u ubuntu -H bash -c '"
-        "cd /home/ubuntu/customer-churn-aws && "
-        "/home/ubuntu/churn-cloud-env/bin/python "
-        "-m src.batch_pipeline "
-        "--customers 100 --seed 47'"
-    )
+    day = event.get("day")
+    experiment_id = event.get("experiment_id")
+
+    if type(day) is not int or not 1 <= day <= 7:
+        raise ValueError(
+            "Experiment day must be an integer from 1 to 7"
+        )
+
+    if not isinstance(experiment_id, str):
+        raise ValueError("Experiment ID is required")
+
+    if not re.fullmatch(
+        r"[a-zA-Z0-9-]{1,40}",
+        experiment_id
+    ):
+        raise ValueError("Invalid experiment ID")
 
     response = ssm.send_command(
         InstanceIds=[INSTANCE_ID],
-        DocumentName="AWS-RunShellScript",
+        DocumentName=DOCUMENT_NAME,
+        DocumentVersion="$DEFAULT",
         Parameters={
-            "commands": [command],
-            "executionTimeout": ["600"]
+            "ExperimentDay": [str(day)],
+            "ExperimentId": [experiment_id]
         },
         TimeoutSeconds=600,
-        Comment="Churn pipeline development test"
+        Comment=f"Churn experiment day {day}"
     )
-
-    command_id = response["Command"]["CommandId"]
 
     result = {
         "status": "dispatched",
-        "command_id": command_id,
-        "instance_id": INSTANCE_ID
+        "experiment_id": experiment_id,
+        "experiment_day": day,
+        "command_id": response["Command"]["CommandId"]
     }
 
     print(json.dumps(result))
