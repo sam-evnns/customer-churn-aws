@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from pathlib import Path
+from src.schemas import CustomerInput
 import pandas as pd
 import joblib
 import json
@@ -47,22 +48,11 @@ def model_info():
 
 
 @app.post("/predict")
-def predict(customer: dict):
-
-    missing = [
-        feature for feature in features
-        if feature not in customer
-    ]
-
-    if missing:
-        raise HTTPException(
-            status_code=400,
-            detail={"missing_features": missing}
-        )
+def predict(customer: CustomerInput):
 
     try:
         customer_df = pd.DataFrame(
-            [customer],
+            [customer.model_dump(by_alias=True)],
             columns=features
         )
 
@@ -78,7 +68,10 @@ def predict(customer: dict):
 
     return {
         "churn_probability": probability,
-        "prediction": "Churn" if probability >= threshold else "Stay",
+        "prediction": (
+            "Churn" if probability >= threshold
+            else "Stay"
+        ),
         "threshold": threshold,
         "model_version": metadata["model_version"]
     }

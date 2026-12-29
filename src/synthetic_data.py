@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 
 
-def generate_customer(rng):
+def generate_customer(rng, scenario="baseline"):
 
     # Customer demographics
     gender = rng.choice(["Male", "Female"])
@@ -17,9 +17,15 @@ def generate_customer(rng):
     )[0]
 
     # Contract and tenure
+    contract_weights = (
+        [0.85, 0.08, 0.07]
+        if scenario == "contract_drift"
+        else [0.55, 0.21, 0.24]
+    )
+
     contract = rng.choices(
         ["Month-to-month", "One year", "Two year"],
-        [0.55, 0.21, 0.24]
+        contract_weights
     )[0]
 
     tenure_ranges = {
@@ -101,6 +107,10 @@ def generate_customer(rng):
             monthly += 10
 
     monthly += rng.uniform(-3, 3)
+
+    if scenario == "price_drift":
+        monthly *= 1.15
+
     monthly = round(max(18, min(monthly, 120)), 2)
 
     total = round(
@@ -168,7 +178,12 @@ def generate_churn_label(customer, rng):
     return int(rng.random() < probability)
 
 
-def generate_batch(n=100, seed=None, batch_id=None):
+def generate_batch(
+    n=100,
+    seed=None,
+    batch_id=None,
+    scenario="baseline"
+):
 
     rng = random.Random(seed)
 
@@ -181,7 +196,7 @@ def generate_batch(n=100, seed=None, batch_id=None):
 
     for i in range(n):
 
-        customer = generate_customer(rng)
+        customer = generate_customer(rng, scenario=scenario)
         label = generate_churn_label(customer, rng)
 
         records.append({
