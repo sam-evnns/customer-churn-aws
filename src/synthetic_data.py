@@ -207,6 +207,37 @@ def generate_batch(
             "features": customer
         })
 
+    if scenario == "invalid_inputs":
+
+        invalid_count = n // 10
+
+        invalid_records = rng.sample(
+            records, invalid_count
+        )
+
+        for i, record in enumerate(invalid_records):
+
+            features = record["features"]
+            record["expected_invalid"] = True
+
+            error_type = i % 5
+
+            if error_type == 0:
+                features["Tenure Months"] = -10
+
+            elif error_type == 1:
+                features["Contract"] = "Invalid contract"
+
+            elif error_type == 2:
+                features.pop("Monthly Charges")
+
+            elif error_type == 3:
+                features["Monthly Charges"] = -50
+
+            elif error_type == 4:
+                features["Internet Service"] = "No"
+                features["Streaming TV"] = "Yes"
+                
     return records
 
 
