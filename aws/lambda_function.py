@@ -41,6 +41,10 @@ def lambda_handler(event, context):
             "ExperimentId": [experiment_id]
         },
         TimeoutSeconds=600,
+        CloudWatchOutputConfig={
+            "CloudWatchLogGroupName": "/churn/experiment-pipeline",
+            "CloudWatchOutputEnabled": True
+        },
         Comment=f"Churn experiment day {day}"
     )
 
