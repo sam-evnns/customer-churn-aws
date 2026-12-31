@@ -6,5 +6,6 @@ __pycache__/
 notebooks/
 .DS_Store
 .env
+data/
 *.zip
 *.xlsx

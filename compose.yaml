@@ -31,6 +31,8 @@ services:
 
     environment:
       API_URL: http://backend:8000
+      EXPERIMENT_SOURCE: ${EXPERIMENT_SOURCE:-Archived local files}
+      PREDICTION_ENGINE: ${PREDICTION_ENGINE:-Standalone model}
 
     depends_on:
       backend:
